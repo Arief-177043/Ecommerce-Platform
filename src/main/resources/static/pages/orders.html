@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Orders — VAULT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+<nav class="nav">
+  <a href="/" class="nav-brand">VAULT</a>
+  <div class="nav-links">
+    <a href="/pages/cart.html">Cart</a>
+    <span id="authLinks" style="display:none"></span>
+    <span id="userMenu" style="display:none">
+      <span id="adminLink" style="display:none"><a href="/pages/admin.html">Admin</a></span>
+      <a href="#" id="logoutBtn">Logout</a>
+    </span>
+  </div>
+</nav>
+
+<div class="container" style="padding-top:2.5rem">
+  <div class="page-header"><h1>My Orders</h1></div>
+  <div id="ordersList"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  if (!auth.requireAuth()) return;
+
+  async function loadOrders() {
+    const el = document.getElementById('ordersList');
+    try {
+      const data = await api.getMyOrders();
+      const orders = data.content || [];
+      if (!orders.length) {
+        el.innerHTML = `<div class="empty-state"><div class="icon">📦</div>
+          <h3>No orders yet</h3><p>Your orders will appear here once you place one.</p>
+          <br><a href="/" class="btn-primary">Start Shopping</a></div>`;
+        return;
+      }
+      el.innerHTML = orders.map(o => `
+        <div class="order-card">
+          <div class="order-header">
+            <div class="order-id">Order #${o.id}</div>
+            <span class="status-badge status-${o.status}">${o.status}</span>
+          </div>
+          <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.5rem">
+            ${new Date(o.createdAt).toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'})}
+            · Payment: <span style="color:${o.paymentStatus==='COMPLETED'?'var(--success)':'var(--danger)'}">${o.paymentStatus}</span>
+            ${o.paymentReference ? `· Ref: ${o.paymentReference}` : ''}
+          </div>
+          <div class="order-items-list">
+            ${o.items.map(i => `
+              <div class="order-item-row">
+                <span>${i.productName} × ${i.quantity}</span>
+                <span>$${parseFloat(i.subtotal).toFixed(2)}</span>
+              </div>`).join('')}
+          </div>
+          <div class="order-footer">
+            <span style="color:var(--text-muted);font-size:0.82rem">📍 ${o.shippingAddress}</span>
+            <span class="order-total">$${parseFloat(o.totalAmount).toFixed(2)}</span>
+          </div>
+        </div>`).join('');
+    } catch(e) {
+      el.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><h3>${e.message}</h3></div>`;
+    }
+  }
+
+  loadOrders();
+});
+</script>
+</body>
+</html>

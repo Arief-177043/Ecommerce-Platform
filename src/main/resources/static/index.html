@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAULT — Modern Commerce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand">VAULT</a>
+  <div class="nav-links">
+    <a href="#products">Shop</a>
+    <a href="/pages/cart.html" class="nav-cart">Cart <span id="cartCount" class="cart-badge">0</span></a>
+    <span id="authLinks">
+      <a href="/pages/login.html">Login</a>
+      <a href="/pages/register.html" class="btn-nav">Register</a>
+    </span>
+    <span id="userMenu" style="display:none">
+      <a href="/pages/orders.html">Orders</a>
+      <span id="adminLink" style="display:none"><a href="/pages/admin.html">Admin</a></span>
+      <a href="#" id="logoutBtn">Logout</a>
+    </span>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-content">
+    <p class="hero-eyebrow">New Collection</p>
+    <h1>Curated for the<br><em>discerning few.</em></h1>
+    <p class="hero-sub">Premium goods, thoughtfully selected.</p>
+    <a href="#products" class="btn-primary">Explore Now</a>
+  </div>
+  <div class="hero-visual">
+    <div class="hero-blob"></div>
+  </div>
+</header>
+
+<section class="filters" id="products">
+  <div class="container">
+    <div class="filter-row">
+      <input type="text" id="searchInput" placeholder="Search products…" class="search-input">
+      <div class="category-pills" id="categoryPills">
+        <button class="pill active" data-cat="">All</button>
+        <button class="pill" data-cat="Electronics">Electronics</button>
+        <button class="pill" data-cat="Furniture">Furniture</button>
+        <button class="pill" data-cat="Clothing">Clothing</button>
+        <button class="pill" data-cat="Accessories">Accessories</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="container">
+  <div class="product-grid" id="productGrid"></div>
+  <div class="pagination" id="pagination"></div>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<footer class="footer">
+  <p>© 2025 VAULT Commerce. Built with Spring Boot + Vanilla JS.</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cart — VAULT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+<nav class="nav">
+  <a href="/" class="nav-brand">VAULT</a>
+  <div class="nav-links">
+    <span id="authLinks"><a href="/pages/login.html">Login</a></span>
+    <span id="userMenu" style="display:none">
+      <a href="/pages/orders.html">Orders</a>
+      <span id="adminLink" style="display:none"><a href="/pages/admin.html">Admin</a></span>
+      <a href="#" id="logoutBtn">Logout</a>
+    </span>
+  </div>
+</nav>
+
+<div class="container" style="padding-top:2.5rem">
+  <div class="page-header"><h1>Your Cart</h1></div>
+  <div id="cartContent"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+async function loadCart() {
+  const el = document.getElementById('cartContent');
+
+  if (!auth.isLoggedIn()) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="icon">🛒</div>
+      <h3>Your cart is empty</h3>
+      <p><a href="/pages/login.html" style="color:var(--accent)">Login</a> to view your cart</p>
+    </div>`;
+    return;
+  }
+
+  try {
+    const cart = await api.getCart();
+    if (!cart.items || cart.items.length === 0) {
+      el.innerHTML = `<div class="empty-state">
+        <div class="icon">🛒</div><h3>Your cart is empty</h3>
+        <p style="margin-bottom:1.5rem">Add some products to get started.</p>
+        <a href="/" class="btn-primary">Continue Shopping</a>
+      </div>`;
+      return;
+    }
+
+    const itemsHtml = cart.items.map(item => `
+      <div class="cart-item" id="item-${item.id}">
+        <img class="cart-item-img" src="${item.imageUrl || ''}" alt="${item.productName}"
+             onerror="this.src='';this.style.background='var(--surface2)'">
+        <div class="cart-item-info">
+          <div class="cart-item-name">${item.productName}</div>
+          <div class="cart-item-price">$${parseFloat(item.unitPrice).toFixed(2)} each</div>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="changeQty(${item.id}, ${item.quantity - 1})">−</button>
+            <span class="qty-value">${item.quantity}</span>
+            <button class="qty-btn" onclick="changeQty(${item.id}, ${item.quantity + 1})">+</button>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:var(--font-display);color:var(--accent)">$${parseFloat(item.subtotal).toFixed(2)}</div>
+          <button class="remove-btn" onclick="removeItem(${item.id})">✕</button>
+        </div>
+      </div>`).join('');
+
+    el.innerHTML = `
+      <div class="cart-layout">
+        <div class="cart-items">${itemsHtml}</div>
+        <div class="cart-summary">
+          <h3>Order Summary</h3>
+          <div class="summary-row"><span>${cart.items.length} item(s)</span><span>$${parseFloat(cart.totalAmount).toFixed(2)}</span></div>
+          <div class="summary-row"><span>Shipping</span><span>Free</span></div>
+          <div class="summary-total"><span>Total</span><span>$${parseFloat(cart.totalAmount).toFixed(2)}</span></div>
+          <div class="checkout-form">
+            <input type="text" id="shippingAddress" placeholder="Shipping address (street, city, zip)">
+            <button class="btn-submit" onclick="checkout()">Place Order →</button>
+          </div>
+        </div>
+      </div>`;
+  } catch(e) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><h3>${e.message}</h3></div>`;
+  }
+}
+
+async function changeQty(itemId, qty) {
+  try {
+    await api.updateCart(itemId, qty);
+    loadCart();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function removeItem(itemId) {
+  try {
+    await api.removeItem(itemId);
+    showToast('Item removed');
+    loadCart();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function checkout() {
+  const addr = document.getElementById('shippingAddress')?.value?.trim();
+  if (!addr) { showToast('Please enter a shipping address', 'error'); return; }
+  try {
+    const order = await api.placeOrder({ shippingAddress: addr });
+    showToast(`Order #${order.id} placed! Payment ref: ${order.paymentReference}`);
+    setTimeout(() => window.location.href = '/pages/orders.html', 2000);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+document.addEventListener('DOMContentLoaded', loadCart);
+</script>
+</body>
+</html>

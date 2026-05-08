@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — VAULT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+<nav class="nav">
+  <a href="/" class="nav-brand">VAULT</a>
+  <div class="nav-links">
+    <a href="#" id="logoutBtn">Logout</a>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <div class="admin-sidebar">
+    <a href="#" class="active" onclick="showSection('products')">Products</a>
+    <a href="#" onclick="showSection('orders')">Orders</a>
+    <a href="#" onclick="showSection('users')">Users</a>
+  </div>
+  <div class="admin-content">
+
+    <!-- PRODUCTS -->
+    <div id="section-products">
+      <h2>Products</h2>
+      <div class="admin-form">
+        <h3 id="formTitle">Add New Product</h3>
+        <input type="hidden" id="productId">
+        <div class="admin-form-grid">
+          <div><label style="font-size:.8rem;color:var(--text-muted)">Name</label>
+            <input type="text" id="p-name" placeholder="Product name"></div>
+          <div><label style="font-size:.8rem;color:var(--text-muted)">Category</label>
+            <select id="p-category">
+              <option>Electronics</option><option>Furniture</option>
+              <option>Clothing</option><option>Accessories</option>
+            </select></div>
+          <div><label style="font-size:.8rem;color:var(--text-muted)">Price ($)</label>
+            <input type="number" id="p-price" placeholder="0.00" step="0.01"></div>
+          <div><label style="font-size:.8rem;color:var(--text-muted)">Stock</label>
+            <input type="number" id="p-stock" placeholder="0"></div>
+          <div class="full-width"><label style="font-size:.8rem;color:var(--text-muted)">Image URL</label>
+            <input type="text" id="p-image" placeholder="https://..."></div>
+          <div class="full-width"><label style="font-size:.8rem;color:var(--text-muted)">Description</label>
+            <textarea id="p-description" placeholder="Product description…"></textarea></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:1rem">
+          <button class="btn-submit" style="width:auto;padding:10px 28px" onclick="saveProduct()">Save Product</button>
+          <button class="btn-sm" onclick="resetForm()">Cancel</button>
+        </div>
+      </div>
+      <table class="data-table" id="productsTable">
+        <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+        <tbody id="productsTbody"></tbody>
+      </table>
+    </div>
+
+    <!-- ORDERS -->
+    <div id="section-orders" style="display:none">
+      <h2>All Orders</h2>
+      <div id="allOrders"></div>
+    </div>
+
+    <!-- USERS -->
+    <div id="section-users" style="display:none">
+      <h2>Users</h2>
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
+        <tbody id="usersTbody"></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  if (!auth.requireAdmin()) return;
+  document.getElementById('logoutBtn').addEventListener('click', e => { e.preventDefault(); auth.logout(); });
+  loadProducts();
+});
+
+function showSection(name) {
+  ['products','orders','users'].forEach(s => {
+    document.getElementById(`section-${s}`).style.display = s === name ? '' : 'none';
+  });
+  document.querySelectorAll('.admin-sidebar a').forEach((a,i) => {
+    a.classList.toggle('active', ['products','orders','users'][i] === name);
+  });
+  if (name === 'orders') loadAllOrders();
+  if (name === 'users')  loadUsers();
+}
+
+async function loadProducts() {
+  try {
+    const data = await api.getProducts({ size: 100 });
+    const tbody = document.getElementById('productsTbody');
+    tbody.innerHTML = data.content.map(p => `
+      <tr>
+        <td>${p.id}</td>
+        <td>${p.name}</td>
+        <td>${p.category}</td>
+        <td>$${parseFloat(p.price).toFixed(2)}</td>
+        <td>${p.stockQuantity}</td>
+        <td>
+          <button class="btn-sm" onclick="editProduct(${p.id})">Edit</button>
+          <button class="btn-sm danger" onclick="deleteProduct(${p.id})" style="margin-left:4px">Delete</button>
+        </td>
+      </tr>`).join('');
+    window._products = data.content;
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function editProduct(id) {
+  const p = window._products.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('productId').value = p.id;
+  document.getElementById('p-name').value = p.name;
+  document.getElementById('p-category').value = p.category;
+  document.getElementById('p-price').value = p.price;
+  document.getElementById('p-stock').value = p.stockQuantity;
+  document.getElementById('p-image').value = p.imageUrl || '';
+  document.getElementById('p-description').value = p.description || '';
+  document.getElementById('formTitle').textContent = `Edit Product #${id}`;
+  window.scrollTo(0, 0);
+}
+
+function resetForm() {
+  ['productId','p-name','p-price','p-stock','p-image','p-description'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('formTitle').textContent = 'Add New Product';
+}
+
+async function saveProduct() {
+  const id = document.getElementById('productId').value;
+  const body = {
+    name:          document.getElementById('p-name').value.trim(),
+    category:      document.getElementById('p-category').value,
+    price:         parseFloat(document.getElementById('p-price').value),
+    stockQuantity: parseInt(document.getElementById('p-stock').value),
+    imageUrl:      document.getElementById('p-image').value.trim() || null,
+    description:   document.getElementById('p-description').value.trim(),
+  };
+  if (!body.name || !body.price || isNaN(body.stockQuantity)) {
+    showToast('Please fill required fields', 'error'); return;
+  }
+  try {
+    id ? await api.updateProduct(id, body) : await api.createProduct(body);
+    showToast(id ? 'Product updated' : 'Product created');
+    resetForm(); loadProducts();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function deleteProduct(id) {
+  if (!confirm('Delete this product?')) return;
+  try { await api.deleteProduct(id); showToast('Product deleted'); loadProducts(); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+async function loadAllOrders() {
+  const el = document.getElementById('allOrders');
+  try {
+    const data = await api.getAllOrders();
+    const orders = data.content || [];
+    const statuses = ['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED'];
+    el.innerHTML = orders.map(o => `
+      <div class="order-card">
+        <div class="order-header">
+          <div class="order-id">Order #${o.id} — ${o.items[0]?.productName || ''}…</div>
+          <span class="status-badge status-${o.status}">${o.status}</span>
+        </div>
+        <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:.8rem">
+          ${new Date(o.createdAt).toLocaleString()} · Total: $${parseFloat(o.totalAmount).toFixed(2)}
+          · Pay: ${o.paymentStatus}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <select onchange="updateStatus(${o.id}, this.value)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-family:var(--font-body)">
+            ${statuses.map(s => `<option value="${s}" ${s===o.status?'selected':''}>${s}</option>`).join('')}
+          </select>
+          <span style="font-size:.82rem;color:var(--text-muted)">📍 ${o.shippingAddress}</span>
+        </div>
+      </div>`).join('') || '<p style="color:var(--text-muted)">No orders yet.</p>';
+  } catch(e) { el.innerHTML = `<p style="color:var(--danger)">${e.message}</p>`; }
+}
+
+async function updateStatus(orderId, status) {
+  try { await api.updateStatus(orderId, status); showToast('Status updated'); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+async function loadUsers() {
+  try {
+    const users = await api.getUsers();
+    const tbody = document.getElementById('usersTbody');
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td>${u.id}</td>
+        <td>${u.firstName} ${u.lastName}</td>
+        <td>${u.email}</td>
+        <td><span class="status-badge ${u.role === 'ROLE_ADMIN' ? 'status-CONFIRMED' : 'status-PROCESSING'}">${u.role}</span></td>
+        <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+        <td>
+          <button class="btn-sm" onclick="toggleRole(${u.id}, '${u.role}')">
+            ${u.role === 'ROLE_ADMIN' ? 'Make User' : 'Make Admin'}
+          </button>
+        </td>
+      </tr>`).join('');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function toggleRole(id, currentRole) {
+  const newRole = currentRole === 'ROLE_ADMIN' ? 'ROLE_USER' : 'ROLE_ADMIN';
+  if (!confirm(`Change role to ${newRole}?`)) return;
+  try { await api.updateRole(id, newRole); showToast('Role updated'); loadUsers(); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>
